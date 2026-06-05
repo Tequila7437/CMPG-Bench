@@ -66,15 +66,17 @@ Python ≥ 3.9 required.
 
 ## Quickstart
 
-Run the synthetic end-to-end demo (no external data needed):
+Run the demo to see the full pipeline end-to-end:
 
 ```bash
-python examples/synthetic_demo.py --n-objects 3000 --outdir outputs/demo
+python examples/synthetic_demo.py
 ```
 
-This generates a small synthetic dataset (NOT the paper's data), runs the full
-pipeline, and saves figures to `outputs/demo/`.  The output is clearly labelled
-"synthetic results — not paper numbers".
+This generates a small synthetic dataset, runs the complete pipeline
+(classification → spatial mining → association rules → LightGBM → SSFA → MRM),
+and saves the figures and tables to `examples/output/`. The synthetic generator
+is a stand-in for real detector output, so you can explore every stage without
+needing a dataset or detectors of your own.
 
 ---
 
@@ -288,7 +290,9 @@ MIT — see [LICENSE](LICENSE).
 
 ## Contributing
 
-Bug reports and pull requests are welcome.  Please open an issue before
-submitting a large PR.  All contributions must respect the
-**Bring your own detectors** principle: no detector code, no pretrained
-weights, and no paper-specific numbers in the framework.
+Bug reports and pull requests are welcome. For larger changes, please open an
+issue first to discuss what you'd like to change.
+
+CMPG-Bench is designed to be detector-agnostic: it operates on detector match
+outcomes that users supply, so contributions should keep this interface intact
+and avoid hard-coupling the framework to any specific detector.

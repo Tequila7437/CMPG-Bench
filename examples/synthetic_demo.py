@@ -19,7 +19,7 @@ See examples/adapters/README.md for instructions.
 
 Usage
 -----
-    python examples/synthetic_demo.py [--n-objects 3000] [--seed 42] [--outdir outputs/]
+    python examples/synthetic_demo.py [--n-objects 3000] [--seed 42] [--outdir examples/output/]
 """
 
 from __future__ import annotations
@@ -248,7 +248,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--n-objects", type=int, default=3000, help="Number of synthetic GT objects.")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
-    parser.add_argument("--outdir", default="outputs/synthetic_demo", help="Output directory for figures/arrays.")
+    parser.add_argument("--outdir", default="examples/output", help="Output directory for figures/arrays.")
     args = parser.parse_args()
 
     print(f"Generating {args.n_objects} synthetic objects (seed={args.seed}) ...")
