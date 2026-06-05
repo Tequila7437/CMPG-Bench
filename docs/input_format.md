@@ -2,10 +2,10 @@
 
 ## Overview
 
-CMPG-Bench requires **one table** — one row per ground-truth object — recording
-whether each modality's detector matched that object.  This table is the only
-thing the framework reads from a detector; all downstream analysis (classification,
-rules, LightGBM, SSFA, MRM) runs on this table alone.
+CMPG-Bench reads **one table** — one row per ground-truth object — recording
+whether each modality's detector matched that object. This table is the
+interface between your detectors and the framework; all analysis
+(classification, rules, LightGBM, SSFA, MRM) runs on it.
 
 ---
 
@@ -90,10 +90,9 @@ Expected output:
 ### Step 1 — Run detectors separately
 
 Run your camera-only detector and your LiDAR-only detector on the **same
-validation set**.  Keep their prediction files separate.
+validation set**. Keep their prediction files separate.
 
-Supported detectors (examples; any detector that outputs 3-D bounding boxes
-works):
+Any detector that outputs 3-D bounding boxes works; common choices include:
 
 | Modality | Examples |
 |---|---|
@@ -105,23 +104,22 @@ works):
 For each GT object `g` in each frame `f`:
 
 ```
-cam_detected[g,f]   = max_{p ∈ cam_preds[f], class(p)==class(g)}  BEV_IoU(g, p) ≥ τ
+cam_detected[g,f]   = max_{p ∈ cam_preds[f],   class(p)==class(g)} BEV_IoU(g, p) ≥ τ
 lidar_detected[g,f] = max_{p ∈ lidar_preds[f], class(p)==class(g)} BEV_IoU(g, p) ≥ τ
 ```
 
 Recommended threshold: **τ = 0.3** (paper default; also try 0.25 and 0.5 for
 sensitivity analysis).
 
-BEV IoU is the standard 2-D IoU of the ground-truth and prediction polygons
-projected onto the BEV plane (ignoring height).  For axis-aligned boxes this
-simplifies to the rectangle IoU.  For rotated boxes use `shapely.Polygon` or
-equivalent.
+BEV IoU is the 2-D IoU of the ground-truth and prediction polygons projected
+onto the BEV plane (ignoring height). For axis-aligned boxes this is the
+rectangle IoU; for rotated boxes use `shapely.Polygon` or equivalent.
 
 ### Step 3 — Fill in the remaining columns from the GT annotation
 
 - `x`, `y` from the GT box centre, transformed to ego BEV coordinates.
 - `lidar_pts` from your dataset's point-count annotation (nuScenes provides
-  this directly; for KITTI/Waymo you can count points inside the GT box).
+  this directly; for KITTI/Waymo, count points inside the GT box).
 - `box_volume` = l · w · h from the GT box size.
 - `category` from the GT label (map to a canonical string).
 - `visibility` from the dataset's observability annotation (optional).
@@ -142,7 +140,7 @@ Copy `examples/adapters/template_adapter.py`, fill in `load_camera_predictions`,
 
 ```bash
 python examples/adapters/template_adapter.py \\
-    --cam-preds  camera_preds.json \\
+    --cam-preds   camera_preds.json \\
     --lidar-preds lidar_preds.pkl  \\
     --gt          gt_annotations.json \\
     --out         my_detections.csv
@@ -152,10 +150,10 @@ python examples/adapters/template_adapter.py \\
 
 ## Notes
 
-- One row per **GT object** (not per prediction).  Predictions that don't match
+- One row per **GT object** (not per prediction). Predictions that don't match
   any GT are ignored; the CMPG label is a property of the GT object.
-- If an object is detected by multiple predictions, take the highest-IoU match.
+- If an object is matched by multiple predictions, take the highest-IoU match.
 - If you have multiple detector pairs (e.g. StreamPETR + TransFusion-L and also
   FCOS3D + PointPillars), produce a separate table for each pair and run the
-  pipeline independently.  The `dataset` column can tag each table for
+  pipeline independently. The `dataset` column can tag each table for
   cross-dataset analysis.

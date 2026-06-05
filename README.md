@@ -5,14 +5,16 @@
 Implementation of the CMPG analysis pipeline from:
 
 > *"Mining Cross-Modal Perception Gaps in Autonomous Driving: When Camera and
-> LiDAR Disagree"*  \[CITATION / arXiv link TBD\]
+> LiDAR Disagree"* — Hongsen Cao, Mona Jaber, Shanxin Yuan, Ahmed Sayed
+> (Queen Mary University of London). \[arXiv link TBD\]
 
 ---
 
 ## What this repository provides
 
 CMPG-Bench is a complete implementation of the **CMPG analysis pipeline** —
-a four-stage data-mining framework for cross-modal perception gaps:
+a four-stage data-mining framework for studying where and why a camera and a
+LiDAR detector disagree at per-object granularity:
 
 - **Stage 1 — Perception-state classification & attribute extraction.**
   Labels every object as BOTH / CAM_ONLY / LIDAR_ONLY / NEITHER and builds its
@@ -23,26 +25,26 @@ a four-stage data-mining framework for cross-modal perception gaps:
   association-rule mining with support / confidence / lift.
 - **Stage 3 — Predictive modeling & SSFA.** A LightGBM 4-class classifier with
   scene-stratified cross-validation, and **Spatially Stratified Feature
-  Attribution (SSFA)** — our distance-conditioned Shapley analysis producing the
-  attribution transition matrix, with faithfulness and estimator-orthogonality
-  diagnostics.
+  Attribution (SSFA)** — a distance-conditioned Shapley analysis that produces
+  the attribution transition matrix, with faithfulness and
+  estimator-orthogonality diagnostics.
 - **Stage 4 — Reliability mapping & injection.** Builds the detection-free
   **Modality Reliability Map (MRM)** and the lightweight, differentiable
   **Prior-Guided Spatial Attention (PGSA)** layer (PyTorch) that injects it into
   any feature-level fusion detector.
 
-Every formula in the paper is implemented and unit-tested (50 tests).
-Run `examples/synthetic_demo.py` to see the full pipeline end-to-end.
+Every equation in the paper is implemented and unit-tested (50 tests). Run
+`examples/synthetic_demo.py` to see the full pipeline end-to-end.
 
 ## Inputs: bring your own detectors
 
-The framework operates on **detector match outcomes**, which you supply as a
-simple CSV/parquet table: for each ground-truth object, whether your camera-only
-and LiDAR-only detectors matched it, plus its attributes. This keeps CMPG-Bench
-**detector-agnostic** — it works with *any* detector pair (StreamPETR,
-TransFusion-L, CenterPoint, …), which is exactly the point: the CMPG label is
-detector-dependent, so the framework reproduces the *analysis*, and the specific
-percentages and F1 scores you obtain reflect *your* detectors.
+The framework is **detector-agnostic**. It operates on detector match outcomes
+that you supply as a simple CSV/parquet table — for each ground-truth object,
+whether your camera-only and LiDAR-only detectors matched it, plus its
+attributes. This is by design: the CMPG label is detector-dependent, so the
+framework reproduces the *analysis*, and the percentages and F1 scores you
+obtain reflect *your* detector pair. It works with any pair (StreamPETR,
+TransFusion-L, CenterPoint, …).
 
 See [`docs/input_format.md`](docs/input_format.md) and
 [`examples/adapters/README.md`](examples/adapters/README.md) for how to produce
@@ -53,8 +55,8 @@ the input table from your own detectors.
 ## Install
 
 ```bash
-git clone https://github.com/your-org/cmpg-bench
-cd cmpg-bench
+git clone https://github.com/Tequila7437/CMPG-Bench
+cd CMPG-Bench
 pip install -e .
 # With PGSA (requires PyTorch):
 # pip install -e ".[pgsa]"
@@ -104,7 +106,7 @@ Quick summary — one CSV row per GT object:
 
 1. Run camera-only and LiDAR-only detectors on the same validation set.
 2. For each GT object, compute BEV IoU against same-class predictions for
-   each modality.  Set `cam_detected = 1` if max IoU ≥ τ (default τ = 0.3).
+   each modality. Set `cam_detected = 1` if max IoU ≥ τ (default τ = 0.3).
 3. Write one row per GT object.
 
 See the adapter template at
@@ -114,7 +116,7 @@ See the adapter template at
 
 ## Pipeline overview
 
-The four-stage pipeline runs entirely on your detector-match table:
+The four-stage pipeline runs entirely on your detector-match table.
 
 ### Stage 1 — `cmpg/classify.py`
 
@@ -141,7 +143,7 @@ print(cmpg_distribution(df, by="category"))
 R_C(g) = (N_BOTH + N_CAM) / N_total          # camera recall      [eq. 1]
 R_L(g) = (N_BOTH + N_LID) / N_total          # LiDAR recall       [eq. 2]
 MDS(g) = R_C(g) − R_L(g)   ∈ [−1, 1]         # dominance score    [eq. 3]
-Cov(g) = 1 − N_NEI / N_total   ∈ [0, 1]       # joint coverage     [eq. 4]
+Cov(g) = 1 − N_NEI / N_total   ∈ [0, 1]      # joint coverage     [eq. 4]
 ```
 
 **FP-Growth association rules** targeting CMPG states; lift = confidence /
@@ -149,12 +151,12 @@ base\_rate(consequent).
 
 ### Stage 3 — `cmpg/predict.py` + `cmpg/ssfa.py`
 
-**LightGBM 4-class classifier** with scene-stratified 5-fold CV
-(no frame appears in both train and val).
+**LightGBM 4-class classifier** with scene-stratified 5-fold CV (folds split by
+`frame_id`, so no frame appears in both train and val).
 
-**SSFA** — Spatially Stratified Feature Attribution (paper eq. 5–6):
-SHAP attribution using a per-zone reference distribution instead of the
-global background, preventing physically unrealistic counterfactuals.
+**SSFA** — Spatially Stratified Feature Attribution (paper eq. 5–6): SHAP
+attribution using a per-zone reference distribution instead of the global
+background, preventing physically unrealistic counterfactuals.
 
 ```
 φ_k^(r)(j) = Σ_{S ⊆ F\{k}} w_S · [E_r[f|a_{S∪k}] − E_r[f|a_S]]    [eq. 5]
@@ -166,49 +168,44 @@ estimator-orthogonality.
 
 ### Stage 4 — `cmpg/mrm.py` + `cmpg/pgsa.py`
 
-**MRM** — detection-free BEV reliability field (paper eq. 7):
-Zone-specific regressors map `(d, θ, ρ) → (S_C, S_L)`.
+**MRM** — detection-free BEV reliability field (paper eq. 7): zone-specific
+regressors map `(d, θ, ρ) → (S_C, S_L)` from cell geometry and LiDAR point
+density alone, independently of the per-object classifier.
 
 **PGSA** — Prior-Guided Spatial Attention layer (paper eq. 8–9):
 
 ```
 s_m(x,y) = w_m^T F_m(x,y) + λ · log S_m(x,y)                 [eq. 8]
-α_m(x,y) = exp(s_m) / (exp(s_C) + exp(s_L))                   [eq. 9]
+α_m(x,y) = exp(s_m) / (exp(s_C) + exp(s_L))                  [eq. 9]
 F̃_m(x,y) = α_m(x,y) · F_m(x,y)
 ```
 
-When S\_C = S\_L, the prior terms cancel and the gate is purely feature-driven.
+When S\_C = S\_L the prior terms cancel and the gate is purely feature-driven.
 
 ---
 
 ## Command-line interface
 
 ```bash
-cmpg classify    --input objs.csv --out states.parquet
+cmpg classify     --input objs.csv --out states.parquet
 cmpg distribution --input states.parquet --by category
-cmpg spatial     --input states.parquet --out mds_cov.png
-cmpg rules       --input states.parquet --min-conf 0.5 --top 7
-cmpg train       --input states.parquet --cv 5 --seed 0 --out model.pkl
-cmpg ssfa        --input states.parquet --model model.pkl --out ssfa.png
-cmpg mrm         --input states.parquet --out mrm_field.npy
+cmpg spatial      --input states.parquet --out mds_cov.png
+cmpg rules        --input states.parquet --min-conf 0.5 --top 7
+cmpg train        --input states.parquet --cv 5 --seed 0 --out model.pkl
+cmpg ssfa         --input states.parquet --model model.pkl --out ssfa.png
+cmpg mrm          --input states.parquet --out mrm_field.npy
 ```
 
 ---
 
 ## Reproducing the paper's analyses on your data
 
-Running this framework with **your own camera and LiDAR detector pair** will
-reproduce the *analysis pipeline* described in the paper.  The resulting numbers
-(CMPG distribution percentages, F1 scores, attribution weights) will differ from
-the paper's values because:
-
-1. The CMPG label is detector-dependent: a different detector pair produces
-   different BOTH / CAM\_ONLY / LIDAR\_ONLY / NEITHER assignments.
-2. The paper's specific numbers (e.g. Table II percentages) were computed with
-   the authors' specific detector configuration on nuScenes.
-
-This is expected and correct: the framework is a reusable *analysis tool*, not a
-fixed benchmark with frozen results.
+Run the framework with your own camera and LiDAR detector pair to reproduce the
+*analysis pipeline* described in the paper. The resulting numbers (CMPG
+distribution percentages, F1 scores, attribution weights) depend on your
+detectors: the CMPG label is detector-dependent, so a different pair produces
+different BOTH / CAM_ONLY / LIDAR_ONLY / NEITHER assignments. The framework is a
+reusable analysis tool that you point at your own detector outputs.
 
 ---
 
@@ -222,7 +219,7 @@ import torch
 from cmpg.pgsa import PGSA
 from cmpg.mrm import build_mrm
 
-mrm = build_mrm(cell_table)              # fitted MRM (build once)
+mrm = build_mrm(cell_table)             # fit the MRM field once
 pgsa = PGSA(channels=C).to(device)      # C = BEV feature channels; train jointly
 
 # Inside your detector's forward():
@@ -231,9 +228,9 @@ F_tilde_C, F_tilde_L = pgsa(F_C, F_L, S_C, S_L)
 fused = host_fusion(F_tilde_C, F_tilde_L)
 ```
 
-For camera architectures whose features are **not in BEV** (e.g. TransFusion-L's
-image branch), lift them to the shared BEV grid first (BEVPool, view transformer,
-deformable cross-attention), then apply PGSA.
+For camera architectures whose features are **not in BEV** (e.g. TransFusion's
+image branch), lift them to the shared BEV grid first (BEVPool, view
+transformer, or deformable cross-attention), then apply PGSA.
 
 ---
 
@@ -248,7 +245,7 @@ deformable cross-attention), then apply PGSA.
 | `cmpg/predict.py` | Stage 3a | `train_cmpg_classifier`, `scene_stratified_kfold`, `train_zone_specific` |
 | `cmpg/ssfa.py` | Stage 3b | `SSFA` (transition\_matrix, faithfulness, rank\_stability) |
 | `cmpg/mrm.py` | Stage 4a | `build_mrm`, `MRMField`, `bin_point_cloud` |
-| `cmpg/pgsa.py` | Stage 4b | `PGSA` (PyTorch `nn.Module`; optional dep) |
+| `cmpg/pgsa.py` | Stage 4b | `PGSA` (PyTorch `nn.Module`; optional dependency) |
 | `cmpg/stats.py` | Validation | `chi_square_cramers_v`, `kruskal_wallis_eta2`, `paired_t_test` |
 | `cmpg/viz.py` | Figures | `plot_mds_coverage`, `plot_transition_matrix` |
 | `cmpg/cli.py` | CLI | `cmpg` entry point |
@@ -262,7 +259,8 @@ pip install -e ".[dev]"
 python -m pytest tests/ -v
 ```
 
-PGSA tests require `torch` and are automatically skipped otherwise.
+PGSA tests require `torch` and are skipped automatically when it is not
+installed.
 
 ---
 
@@ -272,13 +270,12 @@ If you use this framework, please cite:
 
 ```bibtex
 @inproceedings{cmpg2026,
-  title   = {Mining Cross-Modal Perception Gaps in Autonomous Driving:
-             When Camera and LiDAR Disagree},
-  author  = {[Authors TBD]},
+  title     = {Mining Cross-Modal Perception Gaps in Autonomous Driving:
+               When Camera and LiDAR Disagree},
+  author    = {Cao, Hongsen and Jaber, Mona and Yuan, Shanxin and Sayed, Ahmed},
   booktitle = {Proceedings of the IEEE International Conference on
                Data Mining (ICDM)},
-  year    = {2026},
-  note    = {[arXiv link TBD]}
+  year      = {2026}
 }
 ```
 
@@ -291,8 +288,6 @@ MIT — see [LICENSE](LICENSE).
 ## Contributing
 
 Bug reports and pull requests are welcome. For larger changes, please open an
-issue first to discuss what you'd like to change.
-
-CMPG-Bench is designed to be detector-agnostic: it operates on detector match
-outcomes that users supply, so contributions should keep this interface intact
-and avoid hard-coupling the framework to any specific detector.
+issue first to discuss what you'd like to change. CMPG-Bench is designed to be
+detector-agnostic — please keep the user-supplied input interface intact and
+avoid hard-coupling the framework to any specific detector.

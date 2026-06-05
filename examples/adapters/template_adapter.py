@@ -117,6 +117,46 @@ def bev_iou(box1: Tuple, box2: Tuple) -> float:
 
 # ── STEP 3: Match and build the CMPG table ────────────────────────────────────
 
+def match(
+    gt_box: Tuple,
+    predictions: List[Dict],
+    gt_class: str,
+    iou_threshold: float = 0.3,
+    score_threshold: float = 0.0,
+) -> bool:
+    """Return True if any same-class prediction matches the GT box by BEV IoU.
+
+    Parameters
+    ----------
+    gt_box : tuple
+        (cx, cy, w, l, yaw_radians) of the ground-truth box.
+    predictions : list of dict
+        Predictions for the frame, each with keys ``'bbox_bev'``, ``'class'``,
+        and optionally ``'score'``.
+    gt_class : str
+        The GT object's class label; only same-class predictions are considered.
+    iou_threshold : float
+        Positive-match threshold τ. Default 0.3.
+    score_threshold : float
+        Ignore predictions below this confidence score.
+
+    Returns
+    -------
+    bool
+        True if max BEV IoU against any qualifying prediction ≥ τ.
+    """
+    best = max(
+        (
+            bev_iou(gt_box, p["bbox_bev"])
+            for p in predictions
+            if p.get("class") == gt_class
+            and p.get("score", 1.0) >= score_threshold
+        ),
+        default=0.0,
+    )
+    return best >= iou_threshold
+
+
 def build_cmpg_table(
     gt_by_frame: Dict[str, List[Dict]],
     cam_preds_by_frame: Dict[str, List[Dict]],
@@ -157,21 +197,8 @@ def build_cmpg_table(
             gt_box = gt["bbox_bev"]
             gt_cls = gt["class"]
 
-            # Camera match
-            cam_iou = max(
-                (bev_iou(gt_box, p["bbox_bev"])
-                 for p in cam_preds if p.get("class") == gt_cls),
-                default=0.0,
-            )
-            cam_detected = int(cam_iou >= iou_threshold)
-
-            # LiDAR match
-            lidar_iou = max(
-                (bev_iou(gt_box, p["bbox_bev"])
-                 for p in lidar_preds if p.get("class") == gt_cls),
-                default=0.0,
-            )
-            lidar_detected = int(lidar_iou >= iou_threshold)
+            cam_detected   = int(match(gt_box, cam_preds,   gt_cls, iou_threshold, score_threshold_cam))
+            lidar_detected = int(match(gt_box, lidar_preds, gt_cls, iou_threshold, score_threshold_lidar))
 
             rows.append(
                 {
