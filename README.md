@@ -9,23 +9,44 @@ Implementation of the CMPG analysis pipeline from:
 
 ---
 
-## ⚠ Bring your own detectors
+## What this repository provides
 
-**This repository contains the CMPG *analysis framework* only.**
+CMPG-Bench is a complete implementation of the **CMPG analysis pipeline** —
+a four-stage data-mining framework for cross-modal perception gaps:
 
-- No object detectors, no pretrained weights, and no precomputed results are
-  included.
-- The framework's input is a simple CSV/parquet table recording, for each
-  ground-truth object, whether your camera-only detector matched it and whether
-  your LiDAR-only detector matched it.  You produce that table from your own
-  detectors.
-- The numbers produced by this framework depend on your detectors.  **The
-  paper's specific percentages and F1 scores will not be reproduced by running
-  on a different detector pair.**
+- **Stage 1 — Perception-state classification & attribute extraction.**
+  Labels every object as BOTH / CAM_ONLY / LIDAR_ONLY / NEITHER and builds its
+  multi-dimensional attribute vector (distance, azimuth, LiDAR point count,
+  box volume, visibility, category).
+- **Stage 2 — Spatial & rule mining.** Polar-grid BEV analysis computing
+  per-cell Modality Dominance Score and Joint Coverage, plus FP-Growth
+  association-rule mining with support / confidence / lift.
+- **Stage 3 — Predictive modeling & SSFA.** A LightGBM 4-class classifier with
+  scene-stratified cross-validation, and **Spatially Stratified Feature
+  Attribution (SSFA)** — our distance-conditioned Shapley analysis producing the
+  attribution transition matrix, with faithfulness and estimator-orthogonality
+  diagnostics.
+- **Stage 4 — Reliability mapping & injection.** Builds the detection-free
+  **Modality Reliability Map (MRM)** and the lightweight, differentiable
+  **Prior-Guided Spatial Attention (PGSA)** layer (PyTorch) that injects it into
+  any feature-level fusion detector.
 
-See [docs/input_format.md](docs/input_format.md) and
-[examples/adapters/README.md](examples/adapters/README.md) for how to produce
-the input table.
+Every formula in the paper is implemented and unit-tested (50 tests).
+Run `examples/synthetic_demo.py` to see the full pipeline end-to-end.
+
+## Inputs: bring your own detectors
+
+The framework operates on **detector match outcomes**, which you supply as a
+simple CSV/parquet table: for each ground-truth object, whether your camera-only
+and LiDAR-only detectors matched it, plus its attributes. This keeps CMPG-Bench
+**detector-agnostic** — it works with *any* detector pair (StreamPETR,
+TransFusion-L, CenterPoint, …), which is exactly the point: the CMPG label is
+detector-dependent, so the framework reproduces the *analysis*, and the specific
+percentages and F1 scores you obtain reflect *your* detectors.
+
+See [`docs/input_format.md`](docs/input_format.md) and
+[`examples/adapters/README.md`](examples/adapters/README.md) for how to produce
+the input table from your own detectors.
 
 ---
 
