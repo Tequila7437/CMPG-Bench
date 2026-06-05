@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cmpg-bench"
+version = "0.1.0"
+description = "CMPG analysis framework: Cross-Modal Perception Gap labeling and analysis for autonomous driving"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "CMPG-Bench Contributors" }]
+keywords = ["autonomous driving", "perception", "LiDAR", "camera", "sensor fusion"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.23",
+    "pandas>=1.5",
+    "scipy>=1.9",
+    "scikit-learn>=1.2",
+    "lightgbm>=3.3",
+    "shap>=0.42",
+    "mlxtend>=0.22",
+    "matplotlib>=3.6",
+]
+
+[project.optional-dependencies]
+pgsa = ["torch>=1.13"]
+dev  = ["pytest>=7.0", "pytest-cov"]
+
+[project.scripts]
+cmpg = "cmpg.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cmpg*"]
